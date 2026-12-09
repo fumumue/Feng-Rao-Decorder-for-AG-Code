@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+int chacha20_peer_first_byte(void);
+
 static int from_hex(const char *s, uint8_t *out, size_t n) {
   for (size_t i = 0; i < n; ++i) {
     unsigned x;
@@ -44,6 +46,10 @@ int main(void) {
       chacha20_rng_read(&rng_split, split + 13, sizeof split - 13) != 0 ||
       memcmp(got, split, sizeof got) != 0) {
     fputs("stream/split-read consistency test failed\n", stderr);
+    return 1;
+  }
+  if (chacha20_peer_first_byte() != 0x76) {
+    fputs("multi-translation-unit/header-only test failed\n", stderr);
     return 1;
   }
 

@@ -1,9 +1,9 @@
 # ChaCha20 CSPRNG module (csprng branch)
 
-This directory now includes a small, standalone, portable ChaCha20 stream
-module that C applications can link directly. It implements the RFC 8439
-20-round ChaCha20 block function and accepts a 32-byte (256-bit) key and a
-12-byte nonce.
+`chacha20_rng.h` is a portable, header-only implementation of the RFC 8439
+20-round ChaCha20 stream function. Any C module can `#include "chacha20_rng.h"`
+and use its own `chacha20_rng` instance; no library or extra object file is
+needed. It accepts a 32-byte (256-bit) key and a 12-byte nonce.
 
 ## Build and test
 
@@ -13,12 +13,9 @@ From this directory:
 make test-csprng
 ```
 
-This compiles the module with strict warnings and runs the RFC 8439 block test
-vector, plus a split-read consistency test. To link it into another C program:
-
-```sh
-cc -std=c11 -O2 -Wall -Wextra -Werror -I. your_program.c chacha20_rng.c -o your_program
-```
+This compiles two separate C translation units with strict warnings, links them
+without a ChaCha20 implementation object, and tests the RFC 8439 block vector,
+split reads, and multi-module header use.
 
 Minimal use:
 
@@ -37,16 +34,17 @@ if (chacha20_rng_init(&rng, key, nonce, 0) != 0 ||
 chacha20_rng_clear(&rng);
 ```
 
-`chacha20_rng_read` supports streaming reads of arbitrary sizes and returns an
-error rather than wrapping the 32-bit block counter. `chacha20_rng_clear`
-zeros the structure. This module deliberately does not choose an OS entropy
-source or generate/manage nonces: callers must obtain keys securely and ensure
-nonce uniqueness. A fixed key is useful for reproducible simulations but is
-not a secure key-management strategy.
+The API supports streaming reads of arbitrary sizes and detects exhaustion
+instead of wrapping the 32-bit block counter. `chacha20_rng_clear` zeros the
+state. Each translation unit may include this header; each stream should use a
+unique key/nonce pair. The module deliberately does not choose an OS entropy
+source or generate/manage nonces. A fixed key is useful for reproducible
+simulations but is not secure key management.
 
 ## Integration status
 
-The module is an independent linkable API. The existing `unified_codes.c`
-experiment code still uses its legacy RNG paths; they have not yet been routed
-through this module. Do not treat the current application executable as having
-been converted to a CSPRNG until that integration and its tests are completed.
+The module is an independent, linkable header API. The existing
+`unified_codes.c` experiment code still uses legacy RNG paths; they have not
+yet been routed through this module. Do not treat the current application
+executable as fully CSPRNG-backed until that integration and its tests are
+completed.

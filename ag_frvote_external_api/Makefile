@@ -3,7 +3,7 @@
 #   make                         build with OpenMP
 #   make OPENMP=                 build without OpenMP
 #   make clean                   remove generated executable
-#   make test-csprng             test the standalone ChaCha20 module
+#   make test-csprng             test the header-only ChaCha20 module
 
 CC       ?= cc
 CFLAGS   ?= -O2 -std=gnu11 -Wall -Wextra
@@ -21,7 +21,7 @@ $(TARGET): $(SOURCE)
 	$(CC) $(CFLAGS) $(OPENMP) $(LDFLAGS) -o $@ $< $(LDLIBS)
 
 test-csprng:
-	$(CC) -O2 -std=c11 -Wall -Wextra -Werror -I. chacha20_rng.c test_chacha20_rng.c -o test_chacha20_rng
+	$(CC) -O2 -std=c11 -Wall -Wextra -Werror -I. test_chacha20_rng.c test_chacha20_peer.c -o test_chacha20_rng
 	./test_chacha20_rng
 	rm -f test_chacha20_rng
 
@@ -31,5 +31,5 @@ clean:
 help:
 	@echo 'make             : build unified_codes (OpenMP enabled by default)'
 	@echo 'make OPENMP=     : build without OpenMP'
-	@echo 'make test-csprng : test standalone ChaCha20 module'
+	@echo 'make test-csprng : test standalone header-only ChaCha20 module'
 	@echo 'make clean       : remove generated executables'
