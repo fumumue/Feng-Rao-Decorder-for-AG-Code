@@ -243,3 +243,10 @@ $$
 本稿の行列分解と核の性質は、本文中に記したランク条件の下で成立する数学的説明である。実装上の復号成功や、すべてのBBGS曲線への適用可能性を証明するものではない。実験結果と理論的保証は区別して評価する必要がある。
 
 
+
+
+---
+
+## 重複関数の整理 (`unified/`)
+
+複数のファイルにコピーされていた同一の関数を `unified/common/common_a.h` にまとめ、書き直した版を `unified/` に置いている。旧版は元の場所に残してある。詳細は [unified/README.md](unified/README.md) と [unified/duplicate_functions_report.md](unified/duplicate_functions_report.md) を参照。
