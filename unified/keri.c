@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "common/csprng.h"
 
 typedef uint16_t fe;
 
@@ -1498,7 +1499,7 @@ static int build_dual(void) {
 static int dual_selftest(void) {
   fe *coefv = malloc(sizeof(fe) * nbasis), *hs = malloc(sizeof(fe) * nbasis);
   for (int j = 0; j < nbasis; ++j)
-    coefv[j] = (fe)(1 + rand() % FO);
+    coefv[j] = (fe)(1 + csp_rand() % FO);
   for (int p = 0; p < nsel_dual; ++p) {
     fe acc = 0;
     for (int j = 0; j < nbasis; ++j)
@@ -3364,7 +3365,7 @@ int ag_frvote_run(int argc, char **argv) {
   rng_s ^= (uint64_t)seed * 0x9E3779B97F4A7C15ULL;
   for (int i = 0; i < 8; ++i)
     rnd();
-  srand(seed);
+  csp_srand(seed);
 
   /* ---- curve family ----
    * F(X,Y)=0 is stored as a sparse polynomial.  Both built-in families are

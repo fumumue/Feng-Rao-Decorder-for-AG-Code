@@ -47,6 +47,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../common/csprng.h"
 
 #define FIELD_M 12
 #define FIELD_SIZE (1u << FIELD_M)
@@ -580,12 +581,12 @@ int main(int argc, char **argv)
     static uint32_t tpos[MAX_POINTS];
     static uint16_t tval[MAX_POINTS];
 
-    srand(seed);
+    csp_srand(seed);
     for (int e = 0; e < t; ++e) {
         uint32_t p;
         int dup;
         do {
-            p = (uint32_t)rand() % nD;
+            p = (uint32_t)csp_rand() % nD;
             dup = 0;
             for (int k = 0; k < e; ++k)
                 if (tpos[k] == p)
@@ -593,7 +594,7 @@ int main(int argc, char **argv)
         } while (dup);
         tpos[e] = p;
         do {
-            rec[p] = (uint16_t)(rand() & (FIELD_SIZE - 1u));
+            rec[p] = (uint16_t)(csp_rand() & (FIELD_SIZE - 1u));
         } while (rec[p] == 0);
         tval[e] = rec[p];
     }

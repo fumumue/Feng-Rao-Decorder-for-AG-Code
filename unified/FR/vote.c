@@ -41,6 +41,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../common/csprng.h"
 
 #define FIELD_M 12
 #define FIELD_SIZE (1u << FIELD_M)
@@ -862,7 +863,7 @@ static int dual_selftest(void) {
   uint16_t hs[MAX_BASIS];
 
   for (int j = 0; j < nbasis; ++j)
-    coefv[j] = (uint16_t)(1 + rand() % FIELD_ORDER);
+    coefv[j] = (uint16_t)(1 + csp_rand() % FIELD_ORDER);
   for (int p = 0; p < nsel_dual; ++p) {
     uint16_t acc = 0;
     for (int j = 0; j < nbasis; ++j)
@@ -1339,12 +1340,12 @@ int main(int argc, char **argv) {
   /* ---- simulate a channel: received word = error vector (c = 0) ---- */
   static uint16_t r[MAX_POINTS];
 
-  srand(clock());
+  csp_srand_auto();
   for (int e = 0; e < NUM_ERRORS; ++e) {
     uint32_t p;
     int dup;
     do {
-      p = (uint32_t)rand() % npts;
+      p = (uint32_t)csp_rand() % npts;
       dup = 0;
       for (int k = 0; k < e; ++k)
         if (true_pos[k] == p)
@@ -1352,7 +1353,7 @@ int main(int argc, char **argv) {
     } while (dup);
     true_pos[e] = p;
     do {
-      r[p] = (uint16_t)(rand() & (FIELD_SIZE - 1u));
+      r[p] = (uint16_t)(csp_rand() & (FIELD_SIZE - 1u));
     } while (r[p] == 0);
     true_val[e] = r[p];
   }

@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "../common/csprng.h"
 
 typedef uint16_t fe;
 
@@ -779,7 +780,7 @@ static int build_dual(void)
 static int dual_selftest(void)
 {
     fe *coefv = malloc(sizeof(fe) * nbasis), *hs = malloc(sizeof(fe) * nbasis);
-    for (int j = 0; j < nbasis; ++j) coefv[j] = (fe)(1 + rand() % FO);
+    for (int j = 0; j < nbasis; ++j) coefv[j] = (fe)(1 + csp_rand() % FO);
     for (int p = 0; p < nsel_dual; ++p) {
         fe acc = 0;
         for (int j = 0; j < nbasis; ++j) acc ^= mul(coefv[j], basis[j].val[selp[p]]);
@@ -1106,7 +1107,7 @@ int main(int argc, char **argv)
     if (!poly) { static const unsigned dp[12] = { 0, 3, 7, 0xB, 0x13, 0x25, 0x43, 0x89, 0x11D, 0x211, 0x409, 0x805 }; poly = dp[m_bits]; }
     if (gf_init(m_bits, poly) != 0) { fprintf(stderr, "polynomial 0x%X is not primitive of degree %d\n", poly, m_bits); return 1; }
     rng_s ^= (uint64_t)seed * 0x9E3779B97F4A7C15ULL; for (int i = 0; i < 8; ++i) rnd();
-    srand(seed);
+    csp_srand(seed);
 
     /* ---- curve ---- */
     {

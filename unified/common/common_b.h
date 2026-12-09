@@ -1009,7 +1009,7 @@ int noize_run(int argc, char **argv) {
   rng_s ^= (uint64_t)seed * 0x9E3779B97F4A7C15ULL;
   for (int i = 0; i < 8; ++i)
     rnd();
-  srand(seed);
+  csp_srand(seed);
   if (!terms_set && !strcmp(curve_name, "suzuki")) {
     if (api_mode) {
       fprintf(stderr, "--curve suzuki is not available in API mode\n");

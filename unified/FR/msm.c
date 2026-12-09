@@ -50,6 +50,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../common/csprng.h"
 
 #define MAX_FIELD_M 16u
 #define MAX_FIELD_SIZE (1u << MAX_FIELD_M)
@@ -582,12 +583,12 @@ int main(int argc, char **argv)
     static uint16_t r[MAX_POINTS];
     static uint32_t true_pos[NUM_ERRORS];
 
-    srand(seed);
+    csp_srand(seed);
     for (int e = 0; e < NUM_ERRORS; ++e) {
         uint32_t p;
         int dup;
         do {
-            p = (uint32_t)rand() % npts;
+            p = (uint32_t)csp_rand() % npts;
             dup = 0;
             for (int k = 0; k < e; ++k)
                 if (true_pos[k] == p)
@@ -595,7 +596,7 @@ int main(int argc, char **argv)
         } while (dup);
         true_pos[e] = p;
         do {
-            r[p] = (uint16_t)((unsigned)rand() % FIELD_SIZE);
+            r[p] = (uint16_t)((unsigned)csp_rand() % FIELD_SIZE);
         } while (r[p] == 0);
     }
     printf("# %d errors injected\n", NUM_ERRORS);
