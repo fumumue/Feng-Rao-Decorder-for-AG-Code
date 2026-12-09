@@ -27,15 +27,8 @@ static inline fe mul(fe a, fe b){ return (a&&b)? gexp[glog[a]+glog[b]] : 0; }
 
 /* memory budget: every large work array is checked against it first; if it does not fit the search is cut off (return -1) */
 static double mem_mb_opt = 0;
-static double mem_limit_bytes(void)
-{
-    if (mem_mb_opt > 0) return mem_mb_opt * 1048576.0;
-    double avail = 0; FILE *f = fopen("/proc/meminfo", "r");
-    if (f) { char line[256]; while (fgets(line, sizeof line, f)) { long long kb; if (sscanf(line, "MemAvailable: %lld kB", &kb) == 1) { avail = (double)kb * 1024.0; break; } } fclose(f); }
-    if (avail <= 0) { long pg = sysconf(_SC_AVPHYS_PAGES), ps = sysconf(_SC_PAGESIZE); if (pg > 0 && ps > 0) avail = (double)pg * (double)ps; }
-    if (avail <= 0) avail = 2e9;
-    return 0.7 * avail;
-}
+#define COMMON_B_mem_limit_bytes
+#include "../common/common_b.h"
 #define COMMON_FN_mem_check
 #include "../common/common_a.h"
 

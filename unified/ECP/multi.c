@@ -356,10 +356,8 @@ static int rr_space_at(const Div *G, uint16_t **rows, const uint32_t *pl,
     return dim;
 }
 
-static int rr_space(const Div *G, uint16_t **rows)
-{
-    return rr_space_at(G, rows, dlist, nD);
-}
+#define COMMON_B_rr_space
+#include "../common/common_b.h"
 
 /* E = A - B (cancelling common points); -1 if a coefficient is not in
  * {-1, 0, 1} */

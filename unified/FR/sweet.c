@@ -367,32 +367,8 @@ static void enumerate_points(void)
 }
 
 /* evaluation matrix: out[d*npts + p] = (d-th basis vector of L)(P_p) */
-static fe *eval_space(const LSp *L)
-{
-    int dim = L->dim, K = L->K, J = L->J;
-    fe *out = malloc(sizeof(fe) * (size_t)(dim ? dim : 1) * npts);
-    uint16_t *LB = malloc(sizeof(uint16_t) * (size_t)(dim ? dim : 1) * K);
-    for (size_t i = 0; i < (size_t)dim * K; ++i) LB[i] = L->B[i] ? glog[L->B[i]] : 0xFFFF;
-#pragma omp parallel
-    {
-        fe *xp = malloc(sizeof(fe) * dx_deg), *yp = malloc(sizeof(fe) * (J + 1));
-        int *ml = malloc(sizeof(int) * K);
-#pragma omp for schedule(static)
-        for (int p = 0; p < npts; ++p) {
-            xp[0] = 1; for (int i = 1; i < dx_deg; ++i) xp[i] = mul(xp[i - 1], PXv[p]);
-            yp[0] = 1; for (int j = 1; j <= J; ++j) yp[j] = mul(yp[j - 1], PYv[p]);
-            for (int c = 0; c < K; ++c) { fe v = mul(xp[c % dx_deg], yp[c / dx_deg]); ml[c] = v ? glog[v] : -1; }
-            for (int d = 0; d < dim; ++d) {
-                const uint16_t *lb = LB + (size_t)d * K; fe acc = 0;
-                for (int c = 0; c < K; ++c) if (lb[c] != 0xFFFF && ml[c] >= 0) acc ^= gexp[lb[c] + ml[c]];
-                out[(size_t)d * npts + p] = acc;
-            }
-        }
-        free(xp); free(yp); free(ml);
-    }
-    free(LB);
-    return out;
-}
+#define COMMON_B_eval_space
+#include "../common/common_b.h"
 
 #define COMMON_FN_dotv
 #include "../common/common_a.h"
@@ -986,17 +962,8 @@ static int decode_bms(Result *R, int use_vote, int verbose, int quiet)
 static int true_pos[MAXT];
 static fe true_val[MAXT];
 
-static int verify(const char *name, const Result *R, int quiet)
-{
-    int same = 0;
-    if (R->failed) { if (!quiet) printf("# %-5s FAILED\n", name); return 0; }
-    for (int m = 0; m < R->nfound; ++m)
-        for (int e = 0; e < NUM_ERRORS; ++e)
-            if (true_pos[e] == R->pos[m] && true_val[e] == R->val[m]) ++same;
-    int ok = !R->overflow && R->resolved && R->nfound == NUM_ERRORS && same == NUM_ERRORS;
-    if (!quiet) printf("# %-5s %d of %d errors recovered with the correct value, %d reported -> %s\n", name, same, NUM_ERRORS, R->nfound, ok ? "OK" : "MISMATCH");
-    return ok;
-}
+#define COMMON_B_verify
+#include "../common/common_b.h"
 #define COMMON_FN_total_time
 #include "../common/common_a.h"
 

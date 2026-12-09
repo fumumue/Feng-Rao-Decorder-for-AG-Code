@@ -1246,18 +1246,10 @@ static inline void fr_axpy(fe *dst, const fe *src, fe c, size_t n) {
 }
 #else
 static int fr_detect_simd(void) { return 0; }
-static inline void fr_axpyp(uint8_t *dl, uint8_t *dh, const uint8_t *sl,
-                            const uint8_t *sh, fe c, size_t n) {
-  for (size_t i = 0; i < n; ++i) {
-    fe p = mul(c, (fe)(sl[i] | (sh[i] << 8)));
-    dl[i] ^= (uint8_t)(p & 0xFF);
-    dh[i] ^= (uint8_t)(p >> 8);
-  }
-}
-static inline void fr_axpy(fe *dst, const fe *src, fe c, size_t n) {
-  for (size_t i = 0; i < n; ++i)
-    dst[i] ^= mul(c, src[i]);
-}
+#define COMMON_B_fr_axpyp
+#include "../common/common_b.h"
+#define COMMON_B_fr_axpy
+#include "../common/common_b.h"
 #endif
 
 /* reduction rows are planar when fr_simd (low-byte plane, then the high-byte

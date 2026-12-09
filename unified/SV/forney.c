@@ -185,67 +185,8 @@ static unsigned rnd(void)
     return (unsigned)(rng_state >> 11);
 }
 
-static int code_init(Code *C, int a, int b, int m0, int r, const int *ms,
-                     const int *roots_in, unsigned seed)
-{
-    int i;
-    memset(C, 0, sizeof(*C));
-    if (gcd_int(a, b) != 1) { fprintf(stderr, "gcd(a,b)=1 needed\n"); return 0; }
-    if (a % P == 0) { fprintf(stderr, "p divides a\n"); return 0; }
-    if (b > Q || b > 256) { fprintf(stderr, "b <= q needed\n"); return 0; }
-    if (r > b || r > MAXR) { fprintf(stderr, "too many ms\n"); return 0; }
-    for (i = 0; i < r; i++) if (ms[i] < 0) { fprintf(stderr, "ms nonneg\n"); return 0; }
-    C->a = a; C->b = b; C->m0 = m0; C->r = r;
-    for (i = 0; i < r; i++) C->ms[i] = ms[i];
-    rng_state ^= (unsigned long long)seed * 2654435761ULL + 1;
-    if (roots_in) {
-        for (i = 0; i < b; i++) {
-            if (roots_in[i] < 0 || roots_in[i] >= Q) { fprintf(stderr, "root range\n"); return 0; }
-            for (int j = 0; j < i; j++)
-                if (roots_in[j] == roots_in[i]) { fprintf(stderr, "dup roots\n"); return 0; }
-            C->roots[i] = roots_in[i];
-        }
-    } else {
-        int *perm = malloc(sizeof(int) * Q);
-        for (i = 0; i < Q; i++) perm[i] = i;
-        for (i = Q - 1; i > 0; i--) { int j = rnd() % (i + 1); int t = perm[i]; perm[i] = perm[j]; perm[j] = t; }
-        for (i = 0; i < b; i++) C->roots[i] = perm[i];
-        free(perm);
-    }
-    C->g = (a - 1) * (b - 1) / 2;
-    C->degG = m0;
-    for (i = 0; i < r; i++) C->degG += ms[i];
-    C->tmax = (C->degG - 3 * C->g + 1) / 2;
-    if (C->degG - 3 * C->g + 1 < 0) C->tmax = 0;
-    C->px = malloc(sizeof(int) * (size_t)Q * a);
-    C->py = malloc(sizeof(int) * (size_t)Q * a);
-    int *pa = malloc(sizeof(int) * Q);
-    for (int y = 0; y < Q; y++) pa[y] = gf_pow(y, a);
-    pa[0] = 0;
-    for (int x = 0; x < Q; x++) {
-        int fx = 1;
-        for (i = 0; i < b; i++) fx = gf_mul(fx, gf_sub(x, C->roots[i]));
-        for (int y = 0; y < Q; y++) {
-            if (pa[y] != fx) continue;
-            int excl = 0;
-            for (i = 0; i < r; i++) if (ms[i] > 0 && x == C->roots[i] && y == 0) excl = 1;
-            if (excl) continue;
-            C->px[C->n] = x; C->py[C->n] = y; C->n++;
-        }
-    }
-    free(pa);
-    int cnt;
-    Mono *B = basis_L(C, m0, ms, &cnt);
-    int *E = evaluate(C, B, cnt);
-    int *piv = malloc(sizeof(int) * (C->n + 1));
-    int rk = cnt ? rref(E, cnt, C->n, piv) : 0;
-    C->nH = rk;
-    C->H = malloc(sizeof(int) * (size_t)(rk ? rk : 1) * C->n);
-    if (rk) memcpy(C->H, E, sizeof(int) * (size_t)rk * C->n);
-    C->k = C->n - rk;
-    free(B); free(E); free(piv);
-    return 1;
-}
+#define COMMON_B_code_init
+#include "../common/common_b.h"
 
 static void code_free(Code *C) { free(C->px); free(C->py); free(C->H); }
 

@@ -550,44 +550,8 @@ static void enumerate_points(void) {
 }
 
 /* evaluation matrix: out[d*npts + p] = (d-th basis vector of L)(P_p) */
-static fe *eval_space(const LSp *L) {
-  int dim = L->dim, K = L->K, J = L->J;
-  fe *out = malloc(sizeof(fe) * (size_t)(dim ? dim : 1) * npts);
-  uint16_t *LB = malloc(sizeof(uint16_t) * (size_t)(dim ? dim : 1) * K);
-  for (size_t i = 0; i < (size_t)dim * K; ++i)
-    LB[i] = L->B[i] ? glog[L->B[i]] : 0xFFFF;
-#pragma omp parallel
-  {
-    fe *xp = malloc(sizeof(fe) * dx_deg), *yp = malloc(sizeof(fe) * (J + 1));
-    int *ml = malloc(sizeof(int) * K);
-#pragma omp for schedule(static)
-    for (int p = 0; p < npts; ++p) {
-      xp[0] = 1;
-      for (int i = 1; i < dx_deg; ++i)
-        xp[i] = mul(xp[i - 1], PXv[p]);
-      yp[0] = 1;
-      for (int j = 1; j <= J; ++j)
-        yp[j] = mul(yp[j - 1], PYv[p]);
-      for (int c = 0; c < K; ++c) {
-        fe v = mul(xp[c % dx_deg], yp[c / dx_deg]);
-        ml[c] = v ? glog[v] : -1;
-      }
-      for (int d = 0; d < dim; ++d) {
-        const uint16_t *lb = LB + (size_t)d * K;
-        fe acc = 0;
-        for (int c = 0; c < K; ++c)
-          if (lb[c] != 0xFFFF && ml[c] >= 0)
-            acc ^= gexp[lb[c] + ml[c]];
-        out[(size_t)d * npts + p] = acc;
-      }
-    }
-    free(xp);
-    free(yp);
-    free(ml);
-  }
-  free(LB);
-  return out;
-}
+#define COMMON_B_eval_space
+#include "../common/common_b.h"
 
 #define COMMON_FN_dotv
 #include "../common/common_a.h"
@@ -1604,13 +1568,8 @@ static int solve_values(const fe *VG, int rG, const fe *sigma, const int *Z,
 }
 
 /* ---- what parameters does this build / this curve handle? ---- */
-static int limit_Mmax(int g, int n) {
-  int mm = n - g -
-           2; /* M+g <= n-2: injective evaluation, one point may be dropped */
-  if (mm > MAXB - 2 - g)
-    mm = MAXB - 2 - g; /* basis array */
-  return mm;
-}
+#define COMMON_B_limit_Mmax
+#include "../common/common_b.h"
 static void print_limits(int g, int n, int t) {
   int Mmax = limit_Mmax(g, n), cap = MAXT - 2;
   puts("# ---- parameter limits (this build, this curve) ----");

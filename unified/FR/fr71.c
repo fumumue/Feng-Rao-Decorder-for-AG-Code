@@ -226,34 +226,11 @@ typedef struct {
 static inline fe *Tp(const Tab *S, int i, int j) {
   return &S->T[(size_t)(i - S->G->imin) * S->W + (j - S->G->jmin)];
 }
-static void syndrome_table(const Tab *S, const int *pos, const fe *val, int t) {
-  memset(S->T, 0, sizeof(fe) * (size_t)(S->G->imax - S->G->imin + 1) * S->W);
-  for (int u = 0; u < t; u++) {
-    int k = pos[u];
-    int le = glog[val[u]];
-    for (int p = 0; p < S->G->n; p++) {
-      long long ex = ((long long)S->G->pi[p] * LX[k] +
-                      (long long)S->G->pj[p] * LY[k] + le) %
-                     FO;
-      if (ex < 0)
-        ex += FO;
-      *Tp(S, S->G->pi[p], S->G->pj[p]) ^= gexp[ex];
-    }
-  }
-}
+#define COMMON_B_syndrome_table
+#include "../common/common_b.h"
 /* 独立成分から従属成分を復元する。F*x^h=0 */
-static void syndrome_extend(const Tab *S) {
-  const int vi[3] = {0, QQ - 1, QQ - Q};
-  const int vj[3] = {1, Q, QQ};
-  for (int p = 0; p < S->G->n; p++)
-    if (!S->G->ind[p]) {
-      int hi = S->G->pi[p] - QQ, hj = S->G->pj[p];
-      fe acc = 0;
-      for (int v = 0; v < 3; v++)
-        acc ^= *Tp(S, hi + vi[v], hj + vj[v]);
-      *Tp(S, S->G->pi[p], S->G->pj[p]) = acc;
-    }
-}
+#define COMMON_B_syndrome_extend
+#include "../common/common_b.h"
 
 /* ---------------- 線形代数 ---------------- */
 static int nullspace(fe *A, int R, int C, fe **out) {
@@ -314,79 +291,8 @@ static int nullspace(fe *A, int R, int C, fe **out) {
 }
 /* 候補点集合 Z 上の誤り値を求める。Delta(G) の独立な全 (i,j) で Σ_z e_z x_z^i
  * y_z^j=T(i,j) を解く */
-static int values_from_syndrome(const Tab *S, const int *Z, int nz, int *pos,
-                                fe *val) {
-  if (nz == 0)
-    return 0;
-  Poly *G = S->G;
-  int nr = G->nind, W = nz + 1;
-  if (nz > nr)
-    return -1;
-  if (!mem_check("value system", (double)nr * W * sizeof(fe)))
-    return -1;
-  fe *B = malloc(sizeof(fe) * (size_t)nr * W);
-  int r = 0;
-  for (int p = 0; p < G->n; p++)
-    if (G->ind[p]) {
-      for (int c = 0; c < nz; c++)
-        B[(size_t)r * W + c] = monval(LX[Z[c]], LY[Z[c]], G->pi[p], G->pj[p]);
-      B[(size_t)r * W + nz] = *Tp(S, G->pi[p], G->pj[p]);
-      r++;
-    }
-  int *lr = malloc(sizeof(int) * W), ok = 1;
-  for (int c = 0; c < nz && ok; c++) {
-    int p = c;
-    while (p < nr && !B[(size_t)p * W + c])
-      p++;
-    if (p == nr) {
-      ok = 0;
-      break;
-    }
-    if (p != c)
-      for (int k = 0; k < W; k++) {
-        fe t = B[(size_t)p * W + k];
-        B[(size_t)p * W + k] = B[(size_t)c * W + k];
-        B[(size_t)c * W + k] = t;
-      }
-    fe *Rw = B + (size_t)c * W;
-    fe iv = inv(Rw[c]);
-    for (int k = c; k < W; k++)
-      Rw[k] = mul(Rw[k], iv);
-    for (int k = c; k < W; k++)
-      lr[k] = Rw[k] ? glog[Rw[k]] : -1;
-    for (int r2 = 0; r2 < nr; r2++) {
-      if (r2 == c)
-        continue;
-      fe *D = B + (size_t)r2 * W;
-      fe f = D[c];
-      if (!f)
-        continue;
-      int lf = glog[f];
-      for (int k = c; k < W; k++)
-        if (lr[k] >= 0)
-          D[k] ^= gexp[lf + lr[k]];
-    }
-  }
-  int cnt = -1;
-  if (ok)
-    for (int r2 = nz; r2 < nr; r2++)
-      if (B[(size_t)r2 * W + nz])
-        ok = 0;
-  if (ok) {
-    cnt = 0;
-    for (int c = 0; c < nz; c++) {
-      fe v = B[(size_t)c * W + nz];
-      if (v) {
-        pos[cnt] = Z[c];
-        val[cnt] = v;
-        cnt++;
-      }
-    }
-  }
-  free(B);
-  free(lr);
-  return cnt;
-}
+#define COMMON_B_values_from_syndrome
+#include "../common/common_b.h"
 
 /* ---------------- 診断情報の表示 ---------------- */
 typedef struct {

@@ -27,7 +27,8 @@
 
 ## 変換しなかったもの
 
-- **関数の版が複数あるもの(B: 110個 / C: 33個)**: 版の違いが仕様の違いかバグ修正か判断が要るため、手を付けていない。一覧は [duplicate_functions_report.md](duplicate_functions_report.md) の4・5節。`gf_init`(15種類)、`nullspace`(12種類)、`enumerate_points`(10種類)などが該当する。
+- **関数の版が4種類以上あるもの(C: 33個)**: 版の違いが仕様の違いかバグ修正か判断が要るため、手を付けていない。一覧は [duplicate_functions_report.md](duplicate_functions_report.md) の5節。`gf_init`(15種類)、`nullspace`(12種類)、`enumerate_points`(10種類)などが該当する。
+- **関数の版が2〜3種類あるもの(B)**: 下の「第2段階」で、新しい版に揃えられたものだけ移行した。
 - `main`: 70ファイルにあるが、プログラムごとに別物。
 - `FR/fr_clode.c`, `ag_frvote_external_api/external_caller.c`, `rest_of_me/mp.c`, `rest_of_me/vmp.c`: 元のファイル単体では前処理が通らない(ヘッダ不足など)ため対象外。
 - `rest_of_me/mp-origin.c`, `yobi/mp-origin.c`: `__FILE__` / `__LINE__` を出力する箇所があり、ファイルの場所が変わると出力が変わるので、厳密な一致が確認できず対象外にした。
@@ -117,8 +118,159 @@
 - `make_report.py`: その結果から `duplicate_functions_report.md` を作る
 - `refactor.py`: 変換を行い、前処理結果が元と一致するか検証する(一致しなかったファイルは出力しない)。リポジトリ直下で実行する
 
+- `migrate_newest.py` / `final_check.py` / `cparse.py`: 第2段階(最新版への差し替えと検証)に使ったもの。作業時のパス(`/home/claude`, `/tmp/mig`)が書き込んであるので、使うときは書き換えること
+
 ## 今後の候補
 
-1. B(2〜3種類)の関数: 更新日が新しい版を基準に、差分を確認して統合する
+1. 見送った関数(上の表)は、どの版が正しいかを決めてから統合する
 2. GF演算(`gf_init`, `gf_mul`, `gf_inv`, `gf_pow`)・乱数・時間計測の共通ヘッダ化
 3. 同じ処理の復号器本体(`feng_rao_reduce`, `decode_fr`, `bms_run`, `vote_position`)の整理は、版の違いの意味を確認してから
+
+## 第2段階: 版が複数ある関数を新しい版に揃えた (`common/common_b.h`)
+
+版が2〜3種類ある関数(B)を、**更新日(最後にコミットされた日時)が最も新しいファイルの版**に揃えた。同じ日時の場合は、その版を持つファイルが多い方を選んだ。
+
+古い版を新しい版に差し替えると動作が変わることがあるので、**ファイルごとに差し替えてビルド・実行し、元の原本と出力が同じだったものだけ採用**した。出力が変わる、またはビルドできない関数は、そのファイルに元の版を残してある(`common_a.h` / `common_b.h` には入れていない)。
+
+- 新しい版を `common_b.h` に入れた関数: **31個**(2,269行)
+- 差し替えた箇所: **77件 / 28ファイル**
+- 動作が変わるため見送った箇所: **162件**
+- 変更していないファイル: 動作確認の基準にできなかった 9 本と、差し替え対象が無かった/全て見送りだったファイル
+
+### 検証の方法と限界
+
+- 検証は「**引数なしの既定の設定で、旧版(原本)と新版の出力が同じか**」で行った。実行は1スレッド、1回10秒まで。10秒で終わらないものは、出力できた先頭部分を比べた。
+- 乱数で毎回変わる行(`f_NNN = ...`, `distinct roots`)と時間の表示は除いて比べた。
+- 第1段階(`common_a.h`)のように前処理結果が完全に一致するという保証ではない。**既定の設定で通らない処理(オプション指定時など)が変わっている可能性は残る**。気になる箇所は、レポートの4節で旧版と新版の違いを見てほしい。
+- 動作確認の基準にできなかった次の9本は、変更していない: `ECP/ag_cab.c`, `FR/bbgs_basic.c`, `FR/bbgs_decode.c`, `FR/bbsg_decode.c`, `FR/fr_gpt.c`, `FR/newest_fr.c`, `FR/over.c`, `FR/vote.c`, `FR/vote_fast.c`(エラーで即終了する、出力が少ない、乱数で出力が毎回変わる、のいずれか)。
+
+### 新しい版を採用した関数と、その元のファイル
+
+| 関数 | 新しい版の元ファイル |
+|---|---|
+| `basis_count` | `ECP/bbgs2.c` |
+| `basis_xmax` | `ECP/bbgs2.c` |
+| `bms2_syndrome_check` | `ag_frvote_external_api/fr_simd.c`, `ag_frvote_external_api/noizy.c`, `ag_frvote_external_api/noizy3.c` ほか3 |
+| `build_ab_basis` | `ECP/bbgs2.c` |
+| `build_basis_from_list` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `build_h_basis` | `ECP/bbgs2.c` |
+| `build_monomial_basis` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `code_from_div` | `ECP/divclass.c`, `yobi/core.c` |
+| `code_init` | `SV/miura.c` |
+| `codegen_free` | `ECP/bbgs2.c`, `ECP/bbgs_ecp.c`, `ECP/high_way_star.c` ほか1 |
+| `codegen_init` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `compute_syndrome` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `decode_common_value_positions` | `ag_frvote_external_api/fr_simd.c`, `ag_frvote_external_api/noizy.c`, `ag_frvote_external_api/noizy3.c` ほか3 |
+| `eval_space` | `ag_frvote_external_api/noizy3.c`, `ag_frvote_external_api/unified_codes.c` |
+| `fr_axpy` | `ag_frvote_external_api/noizy.c`, `ag_frvote_external_api/noizy3.c`, `ag_frvote_external_api/unified_codes.c` |
+| `fr_axpyp` | `ag_frvote_external_api/noizy.c`, `ag_frvote_external_api/noizy3.c`, `ag_frvote_external_api/unified_codes.c` |
+| `gcd_int` | `SV/forney.c`, `SV/miura.c`, `ag_frvote_external_api/genus.c` |
+| `gf_mul_slow` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `limit_Mmax` | `ECP/bbcs_ecp.c`, `FR/fr_gpt.c`, `FR/frvote.c` ほか10 |
+| `mem_limit_bytes` | `FR/aha.c`, `FR/bbgs_toric.c`, `FR/fr71.c` ほか2 |
+| `mk_count` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `noize_run` | `ag_frvote_external_api/noizy3.c`, `ag_frvote_external_api/unified_codes.c` |
+| `print_locator_basis` | `FR/multi.c` |
+| `ptrim` | `ECP/bbcs_ecp.c`, `FR/aaa.c`, `FR/bbsg_decode.c` ほか17 |
+| `report_fr_locator_zero_counts` | `ECP/bbcs_ecp.c`, `ag_frvote_external_api/noizy.c`, `ag_frvote_external_api/noizy3.c` ほか4 |
+| `rr_space` | `ECP/divclass.c`, `ECP/equ.c`, `yobi/core.c` |
+| `rs_add` | `ECP/bbgs2.c`, `ECP/high_way_star.c` |
+| `syndrome_extend` | `FR/aha.c`, `FR/bbgs_toric.c`, `FR/multi.c` ほか1 |
+| `syndrome_table` | `FR/aha.c`, `FR/bbgs_toric.c`, `FR/multi.c` ほか1 |
+| `values_from_syndrome` | `FR/aha.c`, `FR/bbgs_toric.c`, `FR/multi.c` ほか1 |
+| `verify` | `ECP/bbcs_ecp.c`, `FR/fr_gpt.c`, `FR/frvote.c` ほか12 |
+
+### 差し替えたファイル
+
+| ファイル | 差し替えた関数 |
+|---|---|
+| `ECP/bala.c` | `gcd_int`, `gf_mul_slow`, `rs_add`, `build_basis_from_list`, `build_monomial_basis`, `mk_count`, `codegen_free`, `codegen_init`, `compute_syndrome` |
+| `ECP/bbcs_ecp.c` | `eval_space`, `decode_common_value_positions`, `bms2_syndrome_check` |
+| `ECP/bbgs_ecp.c` | `gcd_int`, `gf_mul_slow`, `rs_add`, `build_basis_from_list`, `build_monomial_basis`, `mk_count`, `codegen_init`, `compute_syndrome` |
+| `ECP/binary_ag.c` | `gcd_int`, `gf_mul_slow`, `rs_add`, `build_basis_from_list`, `build_monomial_basis`, `mk_count`, `codegen_free`, `codegen_init`, `compute_syndrome` |
+| `ECP/equ.c` | `code_from_div` |
+| `ECP/high_way_star.c` | `basis_count`, `build_ab_basis`, `basis_xmax`, `build_h_basis` |
+| `ECP/multi.c` | `rr_space` |
+| `ECP/space.c` | `gcd_int`, `gf_mul_slow`, `rs_add`, `build_basis_from_list`, `build_monomial_basis`, `mk_count`, `codegen_init`, `compute_syndrome` |
+| `FR/aaa.c` | `eval_space`, `verify` |
+| `FR/bbgs_toric.c` | `print_locator_basis` |
+| `FR/fr71.c` | `syndrome_table`, `syndrome_extend`, `values_from_syndrome` |
+| `FR/frvote.c` | `eval_space` |
+| `FR/q512.c` | `eval_space` |
+| `FR/q8.c` | `eval_space` |
+| `FR/sweet.c` | `eval_space`, `verify` |
+| `FR/synd.c` | `mem_limit_bytes` |
+| `FR/uh.c` | `eval_space` |
+| `FR/uh_newton.c` | `eval_space`, `limit_Mmax` |
+| `FR/vx.c` | `print_locator_basis` |
+| `SV/forney.c` | `code_init` |
+| `ag_frvote_external_api/et.c` | `ptrim` |
+| `ag_frvote_external_api/fr_simd.c` | `eval_space`, `report_fr_locator_zero_counts` |
+| `ag_frvote_external_api/noizy.c` | `eval_space`, `fr_axpyp`, `fr_axpy`, `noize_run` |
+| `ag_frvote_external_api/noizy3.c` | `fr_axpyp`, `fr_axpy` |
+| `ag_frvote_external_api/unified_codes.c` | `fr_axpyp`, `fr_axpy`, `ptrim` |
+| `ag_frvote_external_api/value.c` | `eval_space`, `decode_common_value_positions`, `bms2_syndrome_check` |
+| `keri.c` | `eval_space` |
+| `keri2.c` | `eval_space` |
+
+### 見送った関数(出力が変わる/ビルドできない)
+
+新しい版に替えると結果が変わるので、版ごとに意味が違うと思われるもの。**統合するなら、どの版が正しいかを決めてから**になる。
+
+| 関数 | 見送ったファイル数 |
+|---|---:|
+| `build_edges` | 12 |
+| `split_edge` | 12 |
+| `solve_L` | 9 |
+| `bms_cleanup` | 8 |
+| `ne_inf_orbits` | 7 |
+| `build_dual` | 7 |
+| `true_syndrome` | 7 |
+| `make_errors` | 7 |
+| `rng_next` | 6 |
+| `basis_count` | 4 |
+| `build_ab_basis` | 4 |
+| `basis_xmax` | 4 |
+| `ext_known` | 4 |
+| `set_received` | 4 |
+| `mat_inverse` | 4 |
+| `charpoly` | 4 |
+| `print_limits` | 4 |
+| `inH` | 3 |
+| `poly_build` | 3 |
+| `poly_eval` | 3 |
+| `init_dual_logs` | 3 |
+| `peval` | 3 |
+| `fr_detect_simd` | 3 |
+| `print_locator` | 2 |
+| `print_error_comparison` | 2 |
+| `feng_rao_reduce2` | 2 |
+| `code_free` | 2 |
+| `Tp` | 2 |
+| `syndrome_table` | 2 |
+| `syndrome_extend` | 2 |
+| `binary_rank` | 1 |
+| `divisor_degree` | 1 |
+| `print_monomial` | 1 |
+| `show_locator` | 1 |
+| `print_poly` | 1 |
+| `build_locator` | 1 |
+| `plane_parse_equation` | 1 |
+| `init_semigroup` | 1 |
+| `vec_new` | 1 |
+| `disc` | 1 |
+| `vec_mul` | 1 |
+| `vec_axpy` | 1 |
+| `verify` | 1 |
+| `print_times` | 1 |
+| `values_from_syndrome` | 1 |
+| `pcopy` | 1 |
+| `pmul` | 1 |
+| `padd` | 1 |
+| `alt_decode` | 1 |
+| `goppa_syndrome` | 1 |
+| `make_goppa` | 1 |
+| `run_product` | 1 |
+| `codes_run` | 1 |
+
+`rng_next` のように乱数生成器が違うものは、版を揃えると乱数列が変わって結果が変わる。`build_edges` / `split_edge` / `solve_L` / `build_dual` などは、ニュートン多角形版と旧版で処理そのものが違う可能性が高い。

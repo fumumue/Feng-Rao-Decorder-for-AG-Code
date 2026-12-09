@@ -365,32 +365,8 @@ typedef struct {
 } Code;
 
 /* code C_L(D, G); returns k = dim L(G), or -1 */
-static int code_from_div(const Div *G, Code *C)
-{
-    int k = rr_space(G, NULL);
-
-    if (k < 0)
-        return -1;
-    C->k = k;
-    C->rows = calloc((size_t)(k > 0 ? k : 1), sizeof *C->rows);
-    if (C->rows == NULL)
-        return -1;
-    C->sqdim = -1;
-    if (rr_space(G, C->rows) != k)
-        return -1;
-    ech_init(&C->ech, (int)nD, k > 0 ? k : 1);
-    if (C->ech.v == NULL || C->ech.piv == NULL)
-        return -1;
-    for (int i = 0; i < k; ++i)
-        ech_insert(&C->ech, C->rows[i]);
-    /* The evaluation map must be injective on L(G) for dim C_L(D,G)=l(G). */
-    if (C->ech.rank != k) {
-        fprintf(stderr, "error: evaluation rows have rank %d, expected %d\n",
-                C->ech.rank, k);
-        return -1;
-    }
-    return k;
-}
+#define COMMON_B_code_from_div
+#include "../common/common_b.h"
 
 static void code_free(Code *C)
 {

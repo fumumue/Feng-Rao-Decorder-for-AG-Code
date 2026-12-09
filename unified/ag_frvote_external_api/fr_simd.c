@@ -419,44 +419,8 @@ static void enumerate_points(void) {
 }
 
 /* evaluation matrix: out[d*npts + p] = (d-th basis vector of L)(P_p) */
-static fe *eval_space(const LSp *L) {
-  int dim = L->dim, K = L->K, J = L->J;
-  fe *out = malloc(sizeof(fe) * (size_t)(dim ? dim : 1) * npts);
-  uint16_t *LB = malloc(sizeof(uint16_t) * (size_t)(dim ? dim : 1) * K);
-  for (size_t i = 0; i < (size_t)dim * K; ++i)
-    LB[i] = L->B[i] ? glog[L->B[i]] : 0xFFFF;
-#pragma omp parallel
-  {
-    fe *xp = malloc(sizeof(fe) * dx_deg), *yp = malloc(sizeof(fe) * (J + 1));
-    int *ml = malloc(sizeof(int) * K);
-#pragma omp for schedule(static)
-    for (int p = 0; p < npts; ++p) {
-      xp[0] = 1;
-      for (int i = 1; i < dx_deg; ++i)
-        xp[i] = mul(xp[i - 1], PXv[p]);
-      yp[0] = 1;
-      for (int j = 1; j <= J; ++j)
-        yp[j] = mul(yp[j - 1], PYv[p]);
-      for (int c = 0; c < K; ++c) {
-        fe v = mul(xp[c % dx_deg], yp[c / dx_deg]);
-        ml[c] = v ? glog[v] : -1;
-      }
-      for (int d = 0; d < dim; ++d) {
-        const uint16_t *lb = LB + (size_t)d * K;
-        fe acc = 0;
-        for (int c = 0; c < K; ++c)
-          if (lb[c] != 0xFFFF && ml[c] >= 0)
-            acc ^= gexp[lb[c] + ml[c]];
-        out[(size_t)d * npts + p] = acc;
-      }
-    }
-    free(xp);
-    free(yp);
-    free(ml);
-  }
-  free(LB);
-  return out;
-}
+#define COMMON_B_eval_space
+#include "../common/common_b.h"
 
 #define COMMON_FN_dotv
 #include "../common/common_a.h"
@@ -1283,42 +1247,8 @@ static int feng_rao_reduce2(void) {
 
 /* ================= FR: direct locator evaluation (no charpoly) ======= */
 static int true_pos[MAXT];
-static void report_fr_locator_zero_counts(int nl, const Result *R) {
-  if (!show_locator_zero_counts)
-    return;
-  int locno = 0;
-  puts("# FR locator zero counts on the evaluation-point set:");
-  for (int i = 0; i < nl; ++i) {
-    if (piv_of_row[i] >= 0)
-      continue;
-    int zeros = 0, true_hits = 0;
-    for (int p = 0; p < npts; ++p) {
-      fe acc = 0;
-      for (int k = 0; k <= i; ++k)
-        if (coefm[i][k])
-          acc ^= mul(coefm[i][k], basis[k].val[p]);
-      if (!acc) {
-        ++zeros;
-        for (int e = 0; e < NUM_ERRORS; ++e)
-          if (true_pos[e] == p) {
-            ++true_hits;
-            break;
-          }
-      }
-    }
-    printf("#   L_%d: zeros=%d, injected-error points among them=%d\n", locno++,
-           zeros, true_hits);
-  }
-  int common_true = 0;
-  for (int e = 0; e < NUM_ERRORS; ++e)
-    for (int k = 0; k < R->nfound; ++k)
-      if (true_pos[e] == R->pos[k]) {
-        ++common_true;
-        break;
-      }
-  printf("# FR common zero set: %d points; injected-error points in it=%d/%d\n",
-         R->nfound, common_true, NUM_ERRORS);
-}
+#define COMMON_B_report_fr_locator_zero_counts
+#include "../common/common_b.h"
 
 #define COMMON_FN_print_fr_locator_equations
 #include "../common/common_a.h"

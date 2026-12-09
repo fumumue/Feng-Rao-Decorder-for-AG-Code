@@ -104,10 +104,8 @@ typedef struct {
   int deg;
   fe c[PMAXD + 1];
 } Poly;
-static void ptrim(Poly *p) {
-  while (p->deg >= 0 && p->c[p->deg] == 0)
-    p->deg--;
-}
+#define COMMON_B_ptrim
+#include "../common/common_b.h"
 static fe peval(const GF *F, const Poly *p, fe x) {
   fe acc = 0;
   for (int i = p->deg; i >= 0; --i)

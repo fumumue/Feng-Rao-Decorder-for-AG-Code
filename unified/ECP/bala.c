@@ -68,16 +68,8 @@ typedef struct {
 #define COMMON_FN_get_characteristic
 #include "../common/common_a.h"
 
-static unsigned int gcd_int(unsigned int a, unsigned int b)
-{
-    while (b) {
-        unsigned int r = a % b;
-        a = b;
-        b = r;
-    }
-
-    return a;
-}
+#define COMMON_B_gcd_int
+#include "../common/common_b.h"
 
 #define COMMON_FN_generate_bbgs_curve
 #include "../common/common_a.h"
@@ -256,25 +248,8 @@ static GF expt[2 * (MAXQ - 1)];
 static int logt[MAXQ];
 static GF mt[MAXQ][MAXQ];
 
-static GF gf_mul_slow(GF a, GF b)
-{
-    unsigned x = a;
-    unsigned y = b;
-    unsigned r = 0;
-
-    while (y) {
-        if (y & 1u)
-            r ^= x;
-
-        y >>= 1;
-        x <<= 1;
-
-        if (x & (unsigned)Q)
-            x ^= gpoly;
-    }
-
-    return (GF)(r & (unsigned)(Q - 1));
-}
+#define COMMON_B_gf_mul_slow
+#include "../common/common_b.h"
 
 static int gf_init(int m, unsigned poly)
 {
@@ -395,70 +370,8 @@ typedef struct {
 
 /* 1: 独立行, 0: 従属, -1: 容量不足 */
 
-static int rs_add(RowSpace *s, const GF *v)
-{
-    GF *w = s->w;
-    const int ncols = s->ncols;
-
-    memcpy(w, v, (size_t)ncols);
-
-    for (int r = 0; r < s->nrows; ++r) {
-        int p = s->piv[r];
-        GF f = w[p];
-
-        if (!f)
-            continue;
-
-        const GF *e = s->echelon + (size_t)r * ncols;
-        const GF *mf = mt[f];
-
-        for (int j = p; j < ncols; ++j)
-            w[j] ^= mf[e[j]];
-    }
-
-    int p = 0;
-
-    while (p < ncols && !w[p])
-        ++p;
-
-    if (p == ncols)
-        return 0;
-
-    if (s->nrows >= s->cap)
-        return -1;
-
-    const GF *mi = mt[gf_inv(w[p])];
-
-    for (int j = p; j < ncols; ++j)
-        w[j] = mi[w[j]];
-
-    int pos = 0;
-
-    while (pos < s->nrows && s->piv[pos] < p)
-        ++pos;
-
-    if (pos < s->nrows) {
-        memmove(
-            s->echelon + (size_t)(pos + 1) * ncols,
-            s->echelon + (size_t)pos * ncols,
-            (size_t)(s->nrows - pos) * ncols);
-
-        memmove(
-            s->piv + pos + 1,
-            s->piv + pos,
-            (size_t)(s->nrows - pos) * sizeof(int));
-    }
-
-    memcpy(
-        s->echelon + (size_t)pos * ncols,
-        w,
-        (size_t)ncols);
-
-    s->piv[pos] = p;
-    ++s->nrows;
-
-    return 1;
-}
+#define COMMON_B_rs_add
+#include "../common/common_b.h"
 
 /* ============================================================
  * Nullspace
@@ -560,181 +473,11 @@ static void free_basis(EvalBasis *b)
     memset(b, 0, sizeof(*b));
 }
 
-static int build_basis_from_list(
-    int (*lst)[2],
-    int n,
-    EvalBasis *out)
-{
-    memset(out, 0, sizeof(*out));
+#define COMMON_B_build_basis_from_list
+#include "../common/common_b.h"
 
-    if (n <= 0 || n > MAX_MONOMIALS)
-        return 0;
-
-    int xm = 0, ym = 0, maxdeg = 0;
-
-    for (int k = 0; k < n; ++k) {
-        if (lst[k][0] > xm)
-            xm = lst[k][0];
-
-        if (lst[k][1] > ym)
-            ym = lst[k][1];
-
-        if (lst[k][0] + lst[k][1] > maxdeg)
-            maxdeg = lst[k][0] + lst[k][1];
-    }
-
-    int dF = curve_degree();
-
-    int known =
-        maxdeg < dF &&
-        (long)nD > (long)maxdeg * dF;
-
-    int use_rs = !known;
-
-    RowSpace rs;
-    int rs_ok = 0;
-    int ok = 1;
-
-    GF *xp = malloc((size_t)(xm + 1) * nD);
-    GF *yp = malloc((size_t)(ym + 1) * nD);
-    GF *row = malloc((size_t)nD);
-
-    out->v = calloc((size_t)n * nD, 1);
-    out->ex = malloc((size_t)n * sizeof(int));
-    out->ey = malloc((size_t)n * sizeof(int));
-
-    if (!xp || !yp || !row ||
-        !out->v || !out->ex || !out->ey)
-        ok = 0;
-
-    if (ok && use_rs) {
-        rs_ok = rs_init(&rs, n, nD);
-        if (!rs_ok)
-            ok = 0;
-    }
-
-    if (ok) {
-        for (int p = 0; p < nD; ++p) {
-            xp[p] = 1;
-            yp[p] = 1;
-        }
-
-        for (int i = 1; i <= xm; ++i) {
-            for (int p = 0; p < nD; ++p) {
-                xp[(size_t)i * nD + p] =
-                    gf_mul(
-                        xp[(size_t)(i - 1) * nD + p],
-                        D[p].x);
-            }
-        }
-
-        for (int j = 1; j <= ym; ++j) {
-            for (int p = 0; p < nD; ++p) {
-                yp[(size_t)j * nD + p] =
-                    gf_mul(
-                        yp[(size_t)(j - 1) * nD + p],
-                        D[p].y);
-            }
-        }
-
-        int count = 0;
-
-        for (int k = 0; k < n; ++k) {
-            int i = lst[k][0];
-            int j = lst[k][1];
-
-            for (int p = 0; p < nD; ++p) {
-                row[p] =
-                    gf_mul(
-                        xp[(size_t)i * nD + p],
-                        yp[(size_t)j * nD + p]);
-            }
-
-            if (use_rs) {
-                int added = rs_add(&rs, row);
-
-                if (added < 0) {
-                    ok = 0;
-                    break;
-                }
-
-                if (!added)
-                    continue;
-            }
-
-            memcpy(
-                out->v + (size_t)count * nD,
-                row,
-                (size_t)nD);
-
-            out->ex[count] = i;
-            out->ey[count] = j;
-
-            ++count;
-        }
-
-        out->count = count;
-    }
-
-    if (rs_ok)
-        rs_free(&rs);
-
-    free(xp);
-    free(yp);
-    free(row);
-
-    if (!ok) {
-        free_basis(out);
-        return 0;
-    }
-
-    return 1;
-}
-
-static int build_monomial_basis(
-    int degree,
-    int xm,
-    EvalBasis *out)
-{
-    if (xm > degree)
-        xm = degree;
-
-    int cap = 0;
-
-    for (int i = 0; i <= xm; ++i)
-        cap += degree - i + 1;
-
-    if (cap > MAX_MONOMIALS) {
-        memset(out, 0, sizeof(*out));
-        return 0;
-    }
-
-    int (*lst)[2] =
-        malloc((size_t)cap * sizeof(*lst));
-
-    if (!lst) {
-        memset(out, 0, sizeof(*out));
-        return 0;
-    }
-
-    int n = 0;
-
-    for (int d = 0; d <= degree; ++d) {
-        for (int k = 0; k <= d; ++k) {
-            if (d - k <= xm) {
-                lst[n][0] = d - k;
-                lst[n][1] = k;
-                ++n;
-            }
-        }
-    }
-
-    int r = build_basis_from_list(lst, n, out);
-
-    free(lst);
-
-    return r;
-}
+#define COMMON_B_build_monomial_basis
+#include "../common/common_b.h"
 
 /* ============================================================
  * mkbase
@@ -764,19 +507,8 @@ static int mkbase(int bb[][2])
 #define COMMON_FN_build_mk_basis
 #include "../common/common_a.h"
 
-static int mk_count(int degree)
-{
-    static int bb[MK_BBCAP][2];
-
-    int cnt = mkbase(bb);
-    int n = 0;
-
-    while (n < cnt &&
-           bb[n][0] + bb[n][1] <= degree)
-        ++n;
-
-    return n;
-}
+#define COMMON_B_mk_count
+#include "../common/common_b.h"
 
 static int basis_count(int degree)
 {
@@ -836,18 +568,8 @@ typedef struct {
     GF *rhs;            /* 作業領域 (rank) */
 } CodeGen;
 
-static void codegen_free(CodeGen *g)
-{
-    free(g->m);
-    free(g->piv);
-    free(g->isp);
-    free(g->pcol);
-    free(g->lu);
-    free(g->lperm);
-    free(g->udiag_inv);
-    free(g->rhs);
-    memset(g, 0, sizeof(*g));
-}
+#define COMMON_B_codegen_free
+#include "../common/common_b.h"
 
 #define COMMON_FN_codegen_init_slow
 #include "../common/common_a.h"
@@ -871,18 +593,8 @@ static void codegen_free(CodeGen *g)
 #define COMMON_FN_random_codeword_fast
 #include "../common/common_a.h"
 
-static int codegen_init(CodeGen *g, const EvalBasis *H)
-{
-    if (codegen_init_fast(g, H))
-        return 1;
-
-    codegen_free(g);
-
-    if (g_verbose)
-        fprintf(stderr, "codegen: fast method failed, using slow\n");
-
-    return codegen_init_slow(g, H);
-}
+#define COMMON_B_codegen_init
+#include "../common/common_b.h"
 
 static void random_codeword(
     const CodeGen *g,
@@ -946,97 +658,8 @@ static SynCache g_syn;
 #define COMMON_FN_compute_syndrome_slow
 #include "../common/common_a.h"
 
-static void compute_syndrome(
-    const EvalBasis *A,
-    const EvalBasis *B,
-    const GF *received,
-    GF *S,
-    GF *tmp)
-{
-    if (g_slow_syn) {
-        compute_syndrome_slow(A, B, received, S, tmp);
-        return;
-    }
-
-    if (!g_syn.ready && !syn_prepare(A, B)) {
-        compute_syndrome_slow(A, B, received, S, tmp);
-        return;
-    }
-
-    const size_t NU = g_syn.NU;
-    const size_t NV = g_syn.NV;
-    const int k1 = A->count;
-    const int k2 = B->count;
-
-    /* 非零位置 */
-
-    int nnz = 0;
-
-    for (int p = 0; p < nD; ++p)
-        if (received[p])
-            g_syn.pos[nnz++] = p;
-
-    const int *pos = g_syn.pos;
-
-    if ((long)nnz * 8 <= (long)nD) {
-        /* 疎: tmp[k] = r * y^v を非零位置だけ作る */
-
-        for (size_t v = 0; v < NV; ++v) {
-            if (!g_syn.vany[v])
-                continue;
-
-            for (int k = 0; k < nnz; ++k)
-                tmp[k] = gf_mul(
-                    received[pos[k]],
-                    g_syn.yp[v * nD + pos[k]]);
-
-            for (size_t u = 0; u < NU; ++u) {
-                if (!g_syn.need[u * NV + v])
-                    continue;
-
-                const GF *xr = g_syn.xp + u * nD;
-                GF s = 0;
-
-                for (int k = 0; k < nnz; ++k)
-                    s ^= gf_mul(xr[pos[k]], tmp[k]);
-
-                g_syn.mom[u * NV + v] = s;
-            }
-        }
-    }
-    else {
-        /* 密 */
-
-        for (size_t v = 0; v < NV; ++v) {
-            if (!g_syn.vany[v])
-                continue;
-
-            const GF *yr = g_syn.yp + v * nD;
-
-            for (int p = 0; p < nD; ++p)
-                tmp[p] = gf_mul(received[p], yr[p]);
-
-            for (size_t u = 0; u < NU; ++u) {
-                if (!g_syn.need[u * NV + v])
-                    continue;
-
-                const GF *xr = g_syn.xp + u * nD;
-                GF s = 0;
-
-                for (int p = 0; p < nD; ++p)
-                    s ^= gf_mul(xr[p], tmp[p]);
-
-                g_syn.mom[u * NV + v] = s;
-            }
-        }
-    }
-
-    for (int i = 0; i < k1; ++i)
-        for (int j = 0; j < k2; ++j)
-            S[(size_t)i * k2 + j] =
-                g_syn.mom[(size_t)(A->ex[i] + B->ex[j]) * NV
-                          + (size_t)(A->ey[i] + B->ey[j])];
-}
+#define COMMON_B_compute_syndrome
+#include "../common/common_b.h"
 
 /* ============================================================
  * Solve Mx=b

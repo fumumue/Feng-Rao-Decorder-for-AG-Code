@@ -547,19 +547,17 @@ static int mk_count(int degree)
 }
 
 
-static int basis_count(int d)
-{ return g_w2 ? mk2_count(d) : (g_full ? (d+1)*(d+2)/2 : mk_count(d)); }
+#define COMMON_B_basis_count
+#include "../common/common_b.h"
 
-static int build_ab_basis(int d, EvalBasis *o)
-{ return g_w2 ? build_mk2_basis(d, 1, o)
-              : (g_full ? build_monomial_basis(d, d, o) : build_mk_basis(d, o)); }
+#define COMMON_B_build_ab_basis
+#include "../common/common_b.h"
 
-static int basis_xmax(int d)
-{ return g_w2 ? d : (g_full ? d : (MK_XMAX < d ? MK_XMAX : d)); }
+#define COMMON_B_basis_xmax
+#include "../common/common_b.h"
 
-static int build_h_basis(int da, int db, int xa, int xb, EvalBasis *o)
-{ return g_w2 ? build_mk2_basis(da + db, 2, o)
-              : build_monomial_basis(da + db, xa + xb, o); }
+#define COMMON_B_build_h_basis
+#include "../common/common_b.h"
 
 #define COMMON_FN_max_deg
 #include "../common/common_a.h"

@@ -488,25 +488,8 @@ static void print_error_comparison(const int *true_pos, const fe *true_val,
   free(used);
 }
 
-static void print_locator_basis(const fe *ker, int kd, int na, const int *ai,
-                                const int *aj) {
-  printf("\nERROR-LOCATION POLYNOMIAL BASIS: %d common-zero equations\n", kd);
-  for (int v = 0; v < kd; v++) {
-    printf("  L%d(x,y) =", v);
-    int first = 1;
-    for (int a = 0; a < na; a++)
-      if (ker[(size_t)v * na + a]) {
-        printf("%s0x%03x*x^(%d)*y^(%d)", first ? " " : " + ",
-               (unsigned)ker[(size_t)v * na + a], ai[a], aj[a]);
-        first = 0;
-      }
-    if (first)
-      printf(" 0");
-    printf("\n");
-  }
-  printf("  Error positions are the common zeros of all listed L_v on the "
-         "enumerated curve points.\n");
-}
+#define COMMON_B_print_locator_basis
+#include "../common/common_b.h"
 
 /* syndromes -> errors.  F,H polygons with G = F+H.  info: 0=dimL(F) 1=dimL(H)
  * 2=kernel dim 3=common zeros */
